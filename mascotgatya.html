@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ja">
+<meta charset="utf-8">
+<title>ランダムガチャ</title>
+
+<style>
+  /* 🌈 画面全体の設定（中央にカードを配置） */
+  html, body {
+    height: 100%;
+    margin: 0;
+    display: flex;
+    justify-content: center; /* 横方向の中央寄せ */
+    font-family: "Noto Sans JP", system-ui, sans-serif;
+    transition: background 0.4s ease; /* 背景の色変化をなめらかに */
+  }
+
+  /* 🎁 カード本体 */
+  .box {
+    position: relative; /* ← このおかげで右下にドロップダウンを固定できる！ */
+    width: 400;       /* カードの横幅（px指定） */
+    height: 240px;      /* カードの高さ */
+    margin-top: 40px;   /* 上からの距離（上寄せに見せる） */
+
+    display: flex;
+    flex-direction: column; /* 中身を縦に並べる（タイトル→ボタン） */
+    justify-content: center; /* 縦方向の中央寄せ */
+    align-items: center;     /* 横方向の中央寄せ */
+
+    border-radius: 20px; /* 角を丸くする */
+    border: 1px solid rgba(255,255,255,0.3);
+    backdrop-filter: blur(20px) saturate(150%); /* 背景ぼかしでガラス風に */
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
+    transition: background 0.4s ease, color 0.3s ease;
+  }
+
+  /* 🧾 タイトル・結果表示部分 */
+  h1 {
+    font-size: 1.8rem;
+    margin: 0 0 14px;
+    letter-spacing: .05em;
+    text-align: center;     /* ← 横中央 */
+    word-break: break-word; /* ← 長い語を折り返し */
+    white-space: pre-wrap;  /* ← 改行も反映されるように */  }
+
+  /* 🔘 ボタン */
+  button {
+    border: none;
+    border-radius: 999px; /* まるっこいボタン */
+    padding: 10px 24px;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform .15s ease, box-shadow .15s ease, background .25s ease, color .25s ease;
+  }
+
+  button:hover {
+    transform: translateY(-2px); /* ちょっと浮くアニメーション */
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  }
+
+  /* ▼ カード右下に固定されるドロップダウン */
+  #changeSelect {
+    position: absolute;
+    bottom: 12px; /* 下からの距離 */
+    right: 12px;  /* 右からの距離 */
+    border-radius: 10px;
+    padding: 6px 10px;
+    font-size: .95rem;
+    border: 1px solid rgba(255,255,255,0.35);
+    background: rgba(255,255,255,0.85);
+    color: #222;
+    outline: none;
+  }
+</style>
+
+<body>
+  <div class="box">
+    <!-- 結果を表示するタイトル -->
+    <h1 id="result"></h1>
+
+    <!-- ガチャボタン -->
+    <button id="btn"></button>
+
+    <!-- カード右下の選択ドロップダウン -->
+    <!-- <select id="changeSelect" aria-label="選択"></select>   ★画面にドロップダウンリストを出してる部分のため削除-->
+  </div>
+
+  <script>
+    /* ==========================================================
+       🎮★ここだけ触ればOK！カスタマイズ設定ゾーン★
+       ========================================================== */
+    const CONFIG = {
+      // 🎲 ガチャに出したいキャラの名前一覧
+      names: ["ミキ","にころ","須磨都","いおり","とこ","みやっこ","和猫","寿昏","結田あずき","ミタマ","柴羽","桜","おはな","かう","にしき","うゆう","ロロ","天ノ玲","ほのり","狐紺","宇迦","しから","弥寿","からす丸","祭京しずき","九条清隆","粗目霧利","ミミ","子招","そよ","ちゃちゃ","玄幽","虎狛","千夏","瀬織りつ","恋鞠","鞍祭天弧","ララ","焔離","夜鳥廻狸","漬子","櫻井ニコ","招","うりん","いつき","七星おりこ"],
+
+      // 📝 表示テキスト
+      titleText: "押してガチャ！", // 最初に表示されるタイトル
+      buttonText: "引く",          // ボタンに表示する文字
+
+      // （ドロップダウンの中身）
+      //changeOptions: ["髪型","服装","なし"],
+      //defaultchange: "髪型", // 初期状態で選ばれているもの
+
+      // 🎨 カラー設定
+      colors: {
+        background: "linear-gradient(135deg,#eaf4e8,#eaf4e8)", // 背景グラデーション(角度, 始まりの色, 終わりの色)
+        boxBg: "rgba(255,255,255,0.15)",                       // カードの背景
+        text: "#000000",                                       // 文字色
+        buttonBg: "#ffffff",                                   // ボタン背景
+        buttonText: "#1f5600",                                 // ボタン文字
+        buttonHoverBg: "#e0e7ff",                              // ボタンにマウスが乗った時の背景
+        buttonHoverText: "#1d4200"                             // ボタンにマウスが乗った時の文字色
+      },
+
+      // 📏 サイズ設定
+      boxSize: { width: 320, height: 240, top: 40 } // width=横, height=縦, top=上からの距離
+    };
+    /* ========================================================== */
+
+
+    /* ==================== 以下は触らなくてOK ==================== */
+    const result = document.getElementById("result");
+    const btn = document.getElementById("btn");
+    const box = document.querySelector(".box");
+    const changeSelect = document.getElementById("changeSelect");
+
+    // 初期テキスト設定
+    result.textContent = CONFIG.titleText;
+    btn.textContent = CONFIG.buttonText;
+
+    // スタイル反映
+    document.body.style.background = CONFIG.colors.background;
+    document.body.style.color = CONFIG.colors.text;
+    box.style.background = CONFIG.colors.boxBg;
+    box.style.width = CONFIG.boxSize.width + "px";
+    box.style.height = CONFIG.boxSize.height + "px";
+    box.style.marginTop = CONFIG.boxSize.top + "px";
+
+    btn.style.background = CONFIG.colors.buttonBg;
+    btn.style.color = CONFIG.colors.buttonText;
+
+    // ホバー時の見た目
+    btn.onmouseenter = () => {
+      btn.style.background = CONFIG.colors.buttonHoverBg;
+      btn.style.color = CONFIG.colors.buttonHoverText;
+    };
+    btn.onmouseleave = () => {
+      btn.style.background = CONFIG.colors.buttonBg;
+      btn.style.color = CONFIG.colors.buttonText;
+    };
+
+    // リストを生成　★154～160行目は86行目のリストの中身を作ってたので不要
+//    CONFIG.changeOptions.forEach(suf => {
+//      const op = document.createElement("option");
+//      op.value = suf;
+//      op.textContent = suf || "（なし）"; // 空文字のときは（なし）と表示
+//      changeSelect.appendChild(op);
+//    });
+//    changeSelect.value = CONFIG.defaultchange;
+
+
+    // ボタンを押したらランダム表示
+    btn.onclick = () => {
+      const idx1 = Math.floor(Math.random() * CONFIG.names.length); // ランダムで1つ目を選ぶ
+      result.textContent = CONFIG.names[idx1];　//★画面に名前を出す処理を追加
+
+      //★169行目～172行目は102～103行目の物をランダムで選んでる
+//      let idx2 = Math.floor(Math.random() * CONFIG.names.length); // ランダムで2つ目を選ぶ
+//      while(idx1 == idx2){
+//        idx2 = Math.floor(Math.random() * CONFIG.names.length); // 被ったら2つ目を選びなおす
+//      }
+
+        //★166行目で選んだ名前と169～172行目で選択した物と合体させて表示させてる
+//      const change = changeSelect.value || "";                                 // 選択中の物
+//      if(change == "なし"){
+//        result.textContent = CONFIG.names[idx1];   // 名前で表示
+//      }else{
+//      result.textContent = CONFIG.names[idx1] + "の" + change + "が" + CONFIG.names[idx2] + "になる";   // 名前＋物＋名前で表示
+//      }
+    };
+  </script>
+</body>
+</html>
